@@ -5699,6 +5699,8 @@ function CartaoReserva({
 
   criarFonteReserva,
 
+  retirarDaReserva,
+
   ajustarFonteReserva,
 
   apagarFonteReserva,
@@ -5717,6 +5719,8 @@ function CartaoReserva({
 
   const guardado = totalGuardado(dados);
 
+  const [acaoFonte, setAcaoFonte] = useState("guardar");
+
   const [novaFonte, setNovaFonte] = useState({
 
     nome: "",
@@ -5725,7 +5729,7 @@ function CartaoReserva({
 
     tipo: "guardado",
 
-    tirarDe: ""
+    retirarDe: ""
 
   });
 
@@ -5737,9 +5741,9 @@ function CartaoReserva({
 
   const visiveis = f.reservaFontes.filter(x => (Number(x.valor) || 0) > 0 || mostrarZeradas);
 
-  const origemPadrao = (f.reservaFontes.find(x => (Number(x.valor) || 0) > 0) || f.reservaFontes[0] || {}).id || "";
+  const fontePorNome = f.reservaFontes.find(x => String(x.nome || "").trim().toLowerCase() === novaFonte.nome.trim().toLowerCase());
 
-  const tirarDe = f.reservaFontes.some(x => x.id === novaFonte.tirarDe) ? novaFonte.tirarDe : origemPadrao;
+  const retirarDe = f.reservaFontes.some(x => x.id === novaFonte.retirarDe) ? novaFonte.retirarDe : (f.reservaFontes.find(x => (Number(x.valor) || 0) > 0) || f.reservaFontes[0] || {}).id || "";
 
   const movs = f.reservaMov.slice().sort((a, b) => String(b.data || "").localeCompare(String(a.data || "")) || String(b.id).localeCompare(String(a.id)));
 
@@ -5759,23 +5763,71 @@ function CartaoReserva({
 
   }
 
-  function adicionarFonte() {
+  function guardarFonte() {
 
-    criarFonteReserva({
+    const v = parseValor(novaFonte.valor) || 0;
 
-      nome: novaFonte.nome,
+    const nome = novaFonte.nome.trim();
 
-      valor: parseValor(novaFonte.valor) || 0,
+    if (!(v > 0) || !nome) return;
 
-      tipo: novaFonte.tipo,
+    if (fontePorNome) {
 
-      tirarDe: tirarDe || undefined
+      adicionarMovReserva({
 
-    });
+        fonteId: fontePorNome.id,
+
+        tipo: "guardar",
+
+        valor: v,
+
+        origem: "outro",
+
+        obs: ""
+
+      });
+
+    } else {
+
+      criarFonteReserva({
+
+        nome: nome,
+
+        valor: v,
+
+        tipo: novaFonte.tipo
+
+      });
+
+    }
 
     setNovaFonte(Object.assign({}, novaFonte, {
 
       nome: "",
+
+      valor: ""
+
+    }));
+
+  }
+
+  function retirarFonte() {
+
+    const v = parseValor(novaFonte.valor) || 0;
+
+    if (!(v > 0)) return;
+
+    retirarDaReserva({
+
+      fonteId: retirarDe,
+
+      valor: v,
+
+      obs: ""
+
+    });
+
+    setNovaFonte(Object.assign({}, novaFonte, {
 
       valor: ""
 
@@ -5874,14 +5926,41 @@ function CartaoReserva({
 
   const formFonte = React.createElement("div", {
     className: "mini-form reserva-form"
-  }, React.createElement("input", {
+  }, React.createElement("div", {
+    className: "acoes-reserva",
+    style: {
+      flexBasis: "100%"
+    }
+  }, [["guardar", "Guardar"], ["retirar", "Retirar"]].map(([id, nome]) => React.createElement(Botao, {
+    key: id,
+    variante: acaoFonte === id ? id === "retirar" ? "perigo" : "verde" : "ghost",
+    className: "btn-mini",
+    onClick: () => setAcaoFonte(id)
+  }, nome))), acaoFonte === "guardar" ? React.createElement(React.Fragment, null, React.createElement("input", {
     className: "input",
-    placeholder: "Nova fonte (ex.: Pix cr\xE9dito Inter)",
+    placeholder: "Fonte (ex.: m\xE3e, Pix, cr\xE9dito)",
+    list: "reserva-nomes-fontes",
     value: novaFonte.nome,
     onChange: e => setNovaFonte(Object.assign({}, novaFonte, {
       nome: e.target.value
     }))
-  }), React.createElement("input", {
+  }), React.createElement("datalist", {
+    id: "reserva-nomes-fontes"
+  }, f.reservaFontes.map(x => React.createElement("option", {
+    key: x.id,
+    value: x.nome
+  }))), !fontePorNome && React.createElement("select", {
+    className: "input input-tipo",
+    value: novaFonte.tipo,
+    onChange: e => setNovaFonte(Object.assign({}, novaFonte, {
+      tipo: e.target.value
+    })),
+    "aria-label": "Tipo da nova fonte"
+  }, React.createElement("option", {
+    value: "guardado"
+  }, "Guardado"), React.createElement("option", {
+    value: "limite"
+  }, "Limite")), React.createElement("input", {
     className: "input input-valor",
     inputMode: "decimal",
     placeholder: "R$",
@@ -5889,35 +5968,52 @@ function CartaoReserva({
     onChange: e => setNovaFonte(Object.assign({}, novaFonte, {
       valor: e.target.value
     }))
-  }), React.createElement("select", {
-    className: "input input-tipo",
-    value: novaFonte.tipo,
-    onChange: e => setNovaFonte(Object.assign({}, novaFonte, {
-      tipo: e.target.value
-    })),
-    "aria-label": "Tipo da fonte"
-  }, React.createElement("option", {
-    value: "guardado"
-  }, "Guardado"), React.createElement("option", {
-    value: "limite"
-  }, "Limite")), (parseValor(novaFonte.valor) || 0) > 0 && f.reservaFontes.some(x => (Number(x.valor) || 0) > 0) && React.createElement("select", {
-    className: "input input-tipo",
-    value: tirarDe,
-    onChange: e => setNovaFonte(Object.assign({}, novaFonte, {
-      tirarDe: e.target.value
-    })),
-    "aria-label": "Tirar de qual fonte"
-  }, f.reservaFontes.filter(x => (Number(x.valor) || 0) > 0).map(x => React.createElement("option", {
-    key: x.id,
-    value: x.id
-  }, "Tirar de: ", x.nome, " (", brl(x.valor), ")"))), React.createElement(Botao, {
+  }), React.createElement(Botao, {
     variante: "verde",
     className: "btn-mini",
-    onClick: adicionarFonte
+    onClick: guardarFonte,
+    disabled: !novaFonte.nome.trim() || !(parseValor(novaFonte.valor) > 0)
   }, React.createElement(Icone, {
     nome: "mais",
     tamanho: 13
-  }), " Add"));
+  }), " Guardar"), fontePorNome && React.createElement("span", {
+    className: "reserva-nota",
+    style: {
+      flexBasis: "100%",
+      margin: 0
+    }
+  }, "Vai guardar em ", fontePorNome.nome, " (", brl(fontePorNome.valor), ").")) : React.createElement(React.Fragment, null, f.reservaFontes.length === 0 ? React.createElement("span", {
+    className: "reserva-nota",
+    style: {
+      margin: 0
+    }
+  }, "Nenhuma fonte para retirar.") : React.createElement("select", {
+    className: "input input-tipo",
+    value: retirarDe,
+    onChange: e => setNovaFonte(Object.assign({}, novaFonte, {
+      retirarDe: e.target.value
+    })),
+    "aria-label": "Tirar de qual fonte"
+  }, f.reservaFontes.map(x => React.createElement("option", {
+    key: x.id,
+    value: x.id
+  }, "Tirar de: ", x.nome, " (", brl(x.valor), ")"))), React.createElement("input", {
+    className: "input input-valor",
+    inputMode: "decimal",
+    placeholder: "R$",
+    value: novaFonte.valor,
+    onChange: e => setNovaFonte(Object.assign({}, novaFonte, {
+      valor: e.target.value
+    }))
+  }), React.createElement(Botao, {
+    variante: "perigo",
+    className: "btn-mini",
+    onClick: retirarFonte,
+    disabled: f.reservaFontes.length === 0 || !(parseValor(novaFonte.valor) > 0)
+  }, React.createElement(Icone, {
+    nome: "descer",
+    tamanho: 13
+  }), " Retirar")));
 
   const historico = React.createElement(React.Fragment, null, React.createElement("div", {
     className: "tl-titulo",
@@ -6030,6 +6126,8 @@ function CartaoFechamento({
   adicionarMovReserva,
 
   criarFonteReserva,
+
+  retirarDaReserva,
 
   ajustarFonteReserva,
 
@@ -6184,6 +6282,8 @@ function CartaoFechamento({
     adicionarMovReserva: adicionarMovReserva,
 
     criarFonteReserva: criarFonteReserva,
+
+    retirarDaReserva: retirarDaReserva,
 
     ajustarFonteReserva: ajustarFonteReserva,
 
@@ -7469,6 +7569,8 @@ function TelaGeral({
 
   criarFonteReserva,
 
+  retirarDaReserva,
+
   ajustarFonteReserva,
 
   apagarFonteReserva,
@@ -7542,6 +7644,8 @@ function TelaGeral({
     adicionarMovReserva: adicionarMovReserva,
 
     criarFonteReserva: criarFonteReserva,
+
+    retirarDaReserva: retirarDaReserva,
 
     ajustarFonteReserva: ajustarFonteReserva,
 
@@ -12522,15 +12626,21 @@ function App() {
 
   function criarFonteReserva(nova) {
 
-    const f = normalizarFechamento(dados);
+    const v = round2(Number(nova.valor) || 0);
 
-    const v = round2(nova.valor || 0);
+    const nome = (nova.nome || "").trim();
 
-    const origem = f.reservaFontes.find(x => x.id === nova.tirarDe) || f.reservaFontes[0];
+    if (!(v > 0)) {
 
-    if (v > 0 && (!origem || (Number(origem.valor) || 0) < v)) {
+      notify("Informe um valor para guardar.");
 
-      notify("A fonte escolhida não tem esse valor.");
+      return;
+
+    }
+
+    if (!nome) {
+
+      notify("Digite o nome da fonte.");
 
       return;
 
@@ -12544,7 +12654,7 @@ function App() {
 
         id: uid(),
 
-        nome: (nova.nome || "").trim() || "Nova fonte",
+        nome: nome,
 
         valor: v,
 
@@ -12552,47 +12662,33 @@ function App() {
 
       };
 
-      let fontes = f2.reservaFontes.concat([fonte]);
+      const mov = {
 
-      let movs = f2.reservaMov;
+        id: uid(),
 
-      if (v > 0 && origem) {
+        fonteId: fonte.id,
 
-        fontes = fontes.map(x => x.id === origem.id ? Object.assign({}, x, {
+        tipo: "guardar",
 
-          valor: round2((Number(x.valor) || 0) - v)
+        valor: v,
 
-        }) : x);
+        data: hojeISO(),
 
-        movs = movs.concat([{
+        obs: "Fonte criada",
 
-          id: uid(),
+        origem: "outro",
 
-          fonteId: origem.id,
+        saldoAplicado: false
 
-          tipo: "ajuste",
-
-          valor: -v,
-
-          data: hojeISO(),
-
-          obs: "Transferido para " + fonte.nome,
-
-          origem: "outro",
-
-          saldoAplicado: false
-
-        }]);
-
-      }
+      };
 
       return Object.assign({}, d, {
 
         fechamento: Object.assign({}, f2, {
 
-          reservaFontes: fontes,
+          reservaFontes: f2.reservaFontes.concat([fonte]),
 
-          reservaMov: movs
+          reservaMov: f2.reservaMov.concat([mov])
 
         })
 
@@ -12600,7 +12696,41 @@ function App() {
 
     });
 
-    notify("Fonte criada.");
+    notify("Fonte criada e guardada na reserva.");
+
+  }
+
+  function retirarDaReserva(mov) {
+
+    const f = normalizarFechamento(dados);
+
+    const fonte = f.reservaFontes.find(x => x.id === mov.fonteId) || f.reservaFontes[0];
+
+    const v = round2(Number(mov.valor) || 0);
+
+    if (!fonte || !(v > 0)) return;
+
+    if (v > (Number(fonte.valor) || 0)) {
+
+      notify("A fonte escolhida não tem esse valor.");
+
+      return;
+
+    }
+
+    adicionarMovReserva({
+
+      fonteId: fonte.id,
+
+      tipo: "retirar",
+
+      valor: v,
+
+      origem: "outro",
+
+      obs: mov.obs || ""
+
+    });
 
   }
 
@@ -13041,6 +13171,8 @@ function App() {
     adicionarMovReserva: adicionarMovReserva,
 
     criarFonteReserva: criarFonteReserva,
+
+    retirarDaReserva: retirarDaReserva,
 
     ajustarFonteReserva: ajustarFonteReserva,
 
