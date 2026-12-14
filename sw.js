@@ -1,6 +1,6 @@
 // CJ Finanças - service worker (funciona offline depois da 1a visita)
-const CACHE = "cj-financas-e3f03f1845";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const CACHE = "cj-financas-6c8a48d304";
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (evento) => {
   evento.waitUntil(
